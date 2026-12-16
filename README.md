@@ -5,11 +5,11 @@
 <p align="center">
   The open-source platform for understanding your health data.
   <br />
-  <a href="https://openvitals.io"><strong>openvitals.io</strong></a> · <a href="https://github.com/zmeyer44/OpenVitals/issues">Issues</a> · <a href="https://github.com/zmeyer44/OpenVitals">GitHub</a>
+  <a href="https://openvitals.io"><strong>openvitals.io</strong></a> · <a href="https://github.com/lorenzomp7/OpenVitals.io/issues">Issues</a> · <a href="https://github.com/lorenzomp7/OpenVitals.io">GitHub</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/zmeyer44/OpenVitals/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="License" /></a>
+  <a href="https://github.com/lorenzomp7/OpenVitals.io/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="License" /></a>
 </p>
 
 <p align="center">
@@ -20,7 +20,7 @@
 
 ---
 
-OpenVitals parses, normalizes, and tracks health records from any lab, provider, or format. Upload a PDF from Quest Diagnostics, sync your Whoop, or import a CSV — AI extracts every value, maps it to standard codes, and lets you track trends across years of results. Every observation traces back to its source with full provenance, confidence scoring, and a complete audit trail.
+OpenVitals parses, normalizes, and tracks health records from any lab, provider, or format. Upload a PDF from Quest Diagnostics, sync your Whoop, import your Apple Health export, or import a CSV — AI extracts every value, maps it to standard codes, and lets you track trends across years of results. Every observation traces back to its source with full provenance, confidence scoring, and a complete audit trail.
 
 Use the hosted version at [openvitals.io](https://openvitals.io), or self-host the entire platform on your own infrastructure.
 
@@ -29,10 +29,10 @@ Use the hosted version at [openvitals.io](https://openvitals.io), or self-host t
 - **AI-Powered Ingestion** — Upload lab PDFs, CSVs, images, or any medical document. AI parses and normalizes values, units, and codes automatically.
 - **Full Provenance** — Every data point traces back to its source document, parser version, and confidence score. No black boxes.
 - **AI Health Chat** — Ask questions about your health data and get answers grounded in your actual records, with citations to specific observations and dates.
-- **Wearable Integration** — Connect Whoop (and more coming) to pull in recovery scores, HRV, sleep, and activity data alongside your lab work.
+- **Wearable Integration** — Connect Whoop to sync recovery scores, HRV, sleep, and activity data, or import your Apple Health export (XML) — alongside your lab work. More providers are coming.
 - **Scoped Sharing** — Create time-limited, category-filtered shares for your doctors. Your cardiologist sees lipids and vitals. Your nutritionist sees diet-related labs.
 - **Medication Tracking** — Log medications and supplements, then correlate them against your biomarker trends over time.
-- **Biomarker Dashboard** — Unified view of all health metrics with trend charts, optimal ranges, and status indicators.
+- **Biomarker Dashboard** — Unified view of all health metrics with trend charts, optimal ranges, and status indicators, plus correlations between metrics.
 - **13+ Data Categories** — Labs, vitals, medications, conditions, encounters, imaging, dental, immunizations, allergies, procedures, social history, family history, and wearable data.
 - **Plugin SDK** — Extend with custom parsers, views, and analyzers.
 - **Self-Hostable** — TypeScript end-to-end, Postgres, Drizzle ORM, tRPC. Run it yourself, read every line of code.
@@ -49,7 +49,8 @@ Use the hosted version at [openvitals.io](https://openvitals.io), or self-host t
 | Auth | [BetterAuth](https://www.better-auth.com) (email/password, Google OAuth) |
 | AI | [Anthropic Claude](https://www.anthropic.com) via [Vercel AI SDK](https://sdk.vercel.ai) |
 | Monorepo | [pnpm](https://pnpm.io) workspaces, [Turborepo](https://turbo.build) |
-| File Storage | [Vercel Blob](https://vercel.com/docs/storage/vercel-blob) (production) / local filesystem (dev) |
+| File Storage | Local filesystem / Docker volume (default), [Vercel Blob](https://vercel.com/docs/storage/vercel-blob) (optional) |
+| Deployment | Docker Compose on an Oracle Cloud Always Free VM, [Caddy](https://caddyserver.com) (automatic HTTPS), GitHub Actions |
 | Charts | [Recharts](https://recharts.org) |
 | E2E Tests | [Playwright](https://playwright.dev) |
 
@@ -72,8 +73,10 @@ openvitals/
 │   ├── ingestion/               # Document parsing logic
 │   ├── plugin-sdk/              # Plugin system SDK
 │   └── sharing/                 # Data sharing utilities
-└── services/
-    └── ingestion-worker/        # Background worker for async document processing
+├── services/
+│   └── ingestion-worker/        # Background worker for async document processing
+├── deploy/                      # Docker Compose + scripts for the Oracle Cloud VM
+└── .github/workflows/           # "Deploy backend" workflow
 ```
 
 ## Self-Hosting Guide
@@ -215,7 +218,8 @@ PostgreSQL 16, the Next.js web app and the ingestion worker, each in Docker, beh
 Only the web app is reachable from the Internet; the database and the worker stay on the project's internal Docker
 network. The web app needs a Node.js server (auth, tRPC API), so it cannot be hosted on GitHub Pages.
 
-The `Deploy backend` workflow (`.github/workflows/deploy-backend.yml`) updates the VM on every push to `main`.
+The `Deploy backend` workflow (`.github/workflows/deploy-backend.yml`) updates the VM on every push to `main`
+(pushes that only change Markdown files or the license do not trigger it) and can also be started manually.
 
 1. Create the VM once by following [deploy/README.md](deploy/README.md) (Italian).
 2. In **Settings → Secrets and variables → Actions** add:
@@ -230,6 +234,7 @@ The `Deploy backend` workflow (`.github/workflows/deploy-backend.yml`) updates t
    | Secret | `INGESTION_WEBHOOK_SECRET` | shared secret between web app and worker, e.g. `openssl rand -hex 24` |
    | Secret | `AI_GATEWAY_API_KEY` | Vercel AI Gateway key used by the AI SDK |
    | Variable | `AI_DEFAULT_MODEL` | optional, defaults to `claude-sonnet-4-20250514` |
+   | Variable | `VM_USER` | optional, SSH user of the VM (defaults to `ubuntu`) |
    | Variable | `API_HOST` | optional: your own domain (DNS `A` record to the VM) |
 
    Optional secrets, passed through when set: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `WHOOP_CLIENT_ID`,
@@ -251,3 +256,8 @@ Contributions are welcome. Please open an issue to discuss your idea before subm
 ## License
 
 OpenVitals is licensed under the [GNU General Public License v3.0](LICENSE).
+
+## Credits
+
+The project was originally created by [zmeyer44](https://github.com/zmeyer44/OpenVitals) and is now maintained by
+[lorenzomp7](https://github.com/lorenzomp7).
